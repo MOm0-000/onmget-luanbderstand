@@ -1,47 +1,22 @@
-Start testing: Dec 03 08:49 CST
+Start testing: Dec 03 16:24 CST
 ----------------------------------------------------------
-8/8 Testing: tcp_test
-8/8 Test: tcp_test
-Command: "/home/zxx/internet/net-lab/build/tcp_test" "/home/zxx/internet/net-lab/testing/data/tcp_test"
+5/8 Testing: ip_frag_test
+5/8 Test: ip_frag_test
+Command: "/home/zxx/internet/net-lab/build/ip_frag_test" "/home/zxx/internet/net-lab/testing/data/ip_frag_test"
 Directory: /home/zxx/internet/net-lab/build
-"tcp_test" start time: Dec 03 08:49 CST
+"ip_frag_test" start time: Dec 03 16:24 CST
 Output:
 ----------------------------------------------------------
-[0;34mTest begin.
-[0m[0;34mFeeding input 01[0m01020304a
-0506a
-0708a
-091011[0;34m
-Sample input all processed, checking output
-[0m[0;34mChecking log file(compare with demo).
-[0m[0;32mRound 1: no differences
-[0m[0;32mRound 2: no differences
-[0m[0;32mRound 3: no differences
-[0m[0;32mRound 4: no differences
-[0m[0;32mRound 5: no differences
-[0m[0;32mRound 6: no differences
-[0m[0;32mRound 7: no differences
-[0m[0;32mRound 8: no differences
-[0m[0;32mRound 9: no differences
-[0m[0;32mRound 10: no differences
-[0m[0;32mRound 11: no differences
-[0m[0;32m====> All log rounds are the same to the demo.
-[0m[0;34mChecking pcap output file(compare with demo).
-[0m[0;32mPacket 1: no differences
-[0m[0;32mPacket 2: no differences
-[0m[0;32mPacket 3: no differences
-[0m[0;32mPacket 4: no differences
-[0m[0;32mPacket 5: no differences
-[0m[0;32mPacket 6: no differences
-[0m[0;32m====> All packets are the same to the demo.
-[0m[0;33mFor this test, log is only a reference. Your implementation is OK if your pcap file is the same to the demo pcap file.
+[0;34mFeeding input.
+[0m[0;34mComparing logs.
+[0m[0;32mLog file check passed
 [0m
 <end of output>
-Test time =   0.01 sec
+Test time =   0.00 sec
 ----------------------------------------------------------
 Test Passed.
-"tcp_test" end time: Dec 03 08:49 CST
-"tcp_test" time elapsed: 00:00:00
+"ip_frag_test" end time: Dec 03 16:24 CST
+"ip_frag_test" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Dec 03 08:49 CST
+End testing: Dec 03 16:24 CST
