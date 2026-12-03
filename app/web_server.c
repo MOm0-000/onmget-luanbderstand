@@ -8,13 +8,8 @@
 
 /**
  * @brief 根据文件路径返回对应的 MIME 类型
- *
  * @param file_path 文件路径
  * @return MIME 类型字符串
- *         -  "text/html; charset=utf-8" ：HTML 文件（.html 或 .htm）
- *         -  "text/css"                 ：CSS 样式表（.css）
- *         -  "image/jpeg"               ：JPEG 图片（.jpg 或 .jpeg）
- *         -  "application/octet-stream" ：默认值，表示未知或二进制数据
  */
 static inline const char *http_get_mime_type(const char *file_path) {
     if (strstr(file_path, ".html") || strstr(file_path, ".htm")) {
@@ -29,7 +24,6 @@ static inline const char *http_get_mime_type(const char *file_path) {
 
 /**
  * @brief 响应函数
- *
  * @param tcp_conn  指向当前 TCP 连接的指针
  * @param url_path  资源文件路径
  * @param port      本连接端口
@@ -37,79 +31,81 @@ static inline const char *http_get_mime_type(const char *file_path) {
  * @param dst_port  目标端口
  */
 void http_respond(tcp_conn_t *tcp_conn, char *url_path, uint16_t port, uint8_t *dst_ip, uint16_t dst_port) {
-    FILE *file;
+    FILE *file = NULL;
     char file_path[HTTP_MAX_PATH_LENGTH];
-    memcpy(file_path, HTTP_RESOURCE_DIR, sizeof(HTTP_RESOURCE_DIR));
-
-    // 获取文件路径，打开文件
-    if (strcmp(url_path, "/") == 0) {  // 如果路径为 "/", 则默认打开 index.html
-        strcat(file_path, "/index.html");
-    } else {
-        strcat(file_path, url_path);  // 否则，文件路径为 "${HTTP_RESOURCE_DIR}${url_path}"
-    }
-    // 打开文件
-    file = fopen(file_path, "rb");
-
     char resp_buffer[HTTP_MAX_RESPONSE_LENGTH] = {0};
+    size_t content_length = 0;
 
-    // 文件不存在时发送 404 响应
+    // 根路径默认返回 index.html；限制路径长度并拒绝上级目录访问。
+    if (url_path && url_path[0] == '/' && !strstr(url_path, "..") && !strchr(url_path, '\\')) {
+        const char *resource = strcmp(url_path, "/") == 0 ? "/index.html" : url_path;
+        int n = snprintf(file_path, sizeof(file_path), "%s%s", HTTP_RESOURCE_DIR, resource);
+        if (n >= 0 && (size_t)n < sizeof(file_path))
+            file = fopen(file_path, "rb");
+    }
+
+    // 在发送响应之前获取文件字节数；文件读取失败也按 404 处理。
+    if (file) {
+        long length = -1;
+        if (fseek(file, 0, SEEK_END) == 0)
+            length = ftell(file);
+        if (length < 0 || fseek(file, 0, SEEK_SET) != 0) {
+            fclose(file);
+            file = NULL;
+        } else {
+            content_length = (size_t)length;
+        }
+    }
+
     if (!file) {
-        // HTTP 404 响应请求体
         char *not_found_body = "<HTML><TITLE>Not Found</TITLE>\r\n"
                                "The resource specified\r\n"
                                "is unavailable or nonexistent.\r\n"
                                "</BODY></HTML>\r\n";
-        /* Step1 ：发送 HTTP 404 请求头 */
-        // TODO: 发送 HTTP 状态行
 
+        /* Step1：发送 HTTP 404 响应头及响应体。 */
+        sprintf(resp_buffer, "HTTP/1.1 404 NOT FOUND\r\n");
+        tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-        // 发送 HTTP 连接信息
         sprintf(resp_buffer, "Connection: Keep-Alive\r\n");
         tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-        // TODO: 发送 HTTP 内容类型
+        sprintf(resp_buffer, "Content-Type: text/html; charset=utf-8\r\n");
+        tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
+        sprintf(resp_buffer, "Content-Length: %zu\r\n", strlen(not_found_body));
+        tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-        // TODO: 发送 HTTP 内容长度
-
-
-        // TODO: 发送 HTTP 响应头与响应体的分隔符
-
-
-        // TODO: 发送 HTTP 响应体
-
-
+        // 空行分隔响应头和响应体。
+        sprintf(resp_buffer, "\r\n");
+        tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
+        tcp_send(tcp_conn, (uint8_t *)not_found_body, strlen(not_found_body), port, dst_ip, dst_port);
         return;
     }
 
-    /* Step2 ：发送 HTTP 请求头 */
-    // TODO: 发送 HTTP 状态行
+    /* Step2：发送 HTTP 200 响应头。 */
+    sprintf(resp_buffer, "HTTP/1.1 200 OK\r\n");
+    tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-    // 发送 HTTP 连接信息
     sprintf(resp_buffer, "Connection: Keep-Alive\r\n");
     tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
     const char *content_type = http_get_mime_type(file_path);
-    // TODO: 发送 HTTP 内容类型，根据文件类型设置 MIME 类型
+    sprintf(resp_buffer, "Content-Type: %s\r\n", content_type);
+    tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
+    sprintf(resp_buffer, "Content-Length: %zu\r\n", content_length);
+    tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-    fseek(file, 0, SEEK_END);
-    size_t content_length = ftell(file);
-    fseek(file, 0, SEEK_SET);
-    // TODO: 发送 HTTP 内容长度
+    sprintf(resp_buffer, "\r\n");
+    tcp_send(tcp_conn, (uint8_t *)resp_buffer, strlen(resp_buffer), port, dst_ip, dst_port);
 
-
-    // TODO: 发送 HTTP 响应头与响应体的分隔符
-
-
-    /* Step3 ：发送 HTTP 响应体 */
+    /* Step3：按实际读取的字节数分块发送响应体（支持二进制图片）。 */
     size_t bytes_read;
     while ((bytes_read = fread(resp_buffer, 1, sizeof(resp_buffer), file)) > 0) {
-        // TODO: 每次发送读取的文件内容块
-
+        tcp_send(tcp_conn, (uint8_t *)resp_buffer, (uint16_t)bytes_read, port, dst_ip, dst_port);
     }
 
-    // 后处理: 关闭文件
     fclose(file);
 }
 
@@ -118,18 +114,24 @@ void http_request_handler(tcp_conn_t *tcp_conn, uint8_t *data, size_t len, uint8
     char url_path[HTTP_MAX_PATH_LENGTH];
 
     // 提取 HTTP 方法。目前仅支持 "GET" 请求
-    if (sscanf((char *)data, "%3s", method) != 1 || strcmp(method, "GET") != 0)
+    // 仅在本次数据范围内解析，避免读取未终止或不完整的请求。
+    if (len < 4 || memcmp(data, "GET ", 4) != 0)
+        return;
+    memcpy(method, data, 3);
+    method[3] = '\0';
+    if (strcmp(method, "GET") != 0)
         return;
 
     // 获取请求 URL
-    int idx = 0;
-    int j = 0;
-    while (data[idx] != ' ')
-        ++idx;
-    ++idx;
-    while (data[idx] != ' ') {
-        url_path[j++] = data[idx++];
+    size_t idx = 4;
+    size_t j = 0;
+    while (idx < len && data[idx] != ' ') {
+        if (j >= sizeof(url_path) - 1 || data[idx] == '\0' || data[idx] == '\r' || data[idx] == '\n')
+            return;
+        url_path[j++] = (char)data[idx++];
     }
+    if (idx == len || j == 0)
+        return;
     url_path[j] = '\0';
 
     // 发送响应
